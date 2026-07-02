@@ -1,0 +1,27 @@
+# Home Assistant config for the SAMGAS RS/2001-2Р BTHome gas meter.
+# BLE name "SAMGAS-2001"; full model name is set as the device/friendly name.
+# Raw device entity (firmware-reported, persisted to flash, m³):
+#     sensor.samgas_2001_<SUFFIX>_gas
+# Replace <SUFFIX> with the last-2-bytes id from the auto-created entity.
+
+input_number:
+  samgas_2001_gas_offset:
+    name: SAMGAS RS/2001 gas offset
+    min: 0
+    max: 1000000
+    step: 0.001
+    unit_of_measurement: m³
+    mode: box
+
+template:
+  - sensor:
+      - name: "SAMGAS RS/2001-2Р Gas Total"
+        unique_id: samgas_2001_gas_total
+        device_class: gas
+        state_class: total_increasing
+        unit_of_measurement: m³
+        availability: >
+          {{ states('sensor.samgas_2001_<SUFFIX>_gas') not in ['unknown', 'unavailable', 'none'] }}
+        state: >
+          {{ (states('sensor.samgas_2001_<SUFFIX>_gas') | float(0))
+             + (states('input_number.samgas_2001_gas_offset') | float(0)) }}

@@ -1,0 +1,30 @@
+# Home Assistant config for the Apator PoWoGaz JS90 BTHome water meter.
+# BLE name "Apator-JS90"; full model name is set as the device/friendly name.
+# Raw device entity (firmware-reported, persisted to flash, L):
+#     sensor.apator_js90_<SUFFIX>_water
+# Replace <SUFFIX> with the last-2-bytes id from the auto-created entity.
+#  * Energy/water dashboard -> use the RAW entity (tracks deltas correctly).
+#  * Matching the physical meter face -> use the corrected total below. Do NOT
+#    feed the corrected sensor into a dashboard if you change the offset often.
+
+input_number:
+  apator_js90_water_offset:
+    name: Apator JS90 water offset
+    min: 0
+    max: 1000000
+    step: 0.001
+    unit_of_measurement: L
+    mode: box
+
+template:
+  - sensor:
+      - name: "Apator PoWoGaz JS90 Water Total"
+        unique_id: apator_js90_water_total
+        device_class: water
+        state_class: total_increasing
+        unit_of_measurement: L
+        availability: >
+          {{ states('sensor.apator_js90_<SUFFIX>_water') not in ['unknown', 'unavailable', 'none'] }}
+        state: >
+          {{ (states('sensor.apator_js90_<SUFFIX>_water') | float(0))
+             + (states('input_number.apator_js90_water_offset') | float(0)) }}

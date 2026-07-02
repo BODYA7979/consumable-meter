@@ -1,0 +1,20 @@
+# PlatformIO build output
+.pio/
+
+# IDE / editor
+.idea/
+.vscode/
+
+# Build artifacts
+*.uf2
+*.hex
+*.elf
+*.bin
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / misc
+.DS_Store
+token-usage-output.txt

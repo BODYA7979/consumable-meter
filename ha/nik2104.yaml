@@ -1,0 +1,45 @@
+# Home Assistant configuration for the NiK-2104 BTHome electricity meter.
+# Add this to configuration.yaml (or include it as a package).
+#
+# Raw device energy entity (reported by the firmware, persisted to flash so it
+# survives reboots / battery changes / firmware updates):
+#
+#     sensor.nik_2104_d90b_energy        (kWh, state_class: total_increasing)
+#
+#  * Energy Dashboard  -> use the RAW entity above (it tracks consumption deltas
+#    correctly and is now stable across reboots).
+#  * Matching the physical meter face -> use the corrected "NiK-2104 Energy
+#    Total" sensor below. Do NOT also feed this corrected sensor into the Energy
+#    Dashboard if you change the offset often: raising the offset looks like
+#    consumption to a total_increasing sensor.
+
+# --------------------------------------------------------------------------
+# Adjustable offset. Set it in the HA UI (Settings -> Devices & Services ->
+# Helpers, or just edit the entity) to:   real meter reading - device reading.
+#
+# Current placeholder reference: 15562.69 kWh  (replace with a fresh reading).
+# With a freshly-flashed board (device ~0), set the offset to ~15562.69.
+# input_number restores its last value across HA restarts (no `initial:` here),
+# so your tuned value persists.
+# --------------------------------------------------------------------------
+input_number:
+  nik2104_energy_offset:
+    name: NiK-2104 energy offset
+    min: 0
+    max: 4000000
+    step: 0.001
+    unit_of_measurement: kWh
+    mode: box
+
+template:
+  - sensor:
+      - name: "NiK-2104 Energy Total"
+        unique_id: nik2104_energy_total
+        device_class: energy
+        state_class: total_increasing
+        unit_of_measurement: kWh
+        availability: >
+          {{ states('sensor.nik_2104_d90b_energy') not in ['unknown', 'unavailable', 'none'] }}
+        state: >
+          {{ (states('sensor.nik_2104_d90b_energy') | float(0))
+             + (states('input_number.nik2104_energy_offset') | float(0)) }}
