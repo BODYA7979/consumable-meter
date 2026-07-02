@@ -1,5 +1,7 @@
 # consumable-meter
 
+[![CI](https://github.com/BODYA7979/consumable-meter/actions/workflows/ci.yml/badge.svg)](https://github.com/BODYA7979/consumable-meter/actions/workflows/ci.yml)
+
 Firmware for a battery-powered **pulse meter reader** built on a SuperMini
 nRF52840 (nice!nano clone). It counts pulses from a utility meter — electricity,
 water, or gas — and broadcasts the running total, instantaneous rate, and
@@ -79,6 +81,27 @@ System-ON sleep keeps the SoftDevice and RTC alive at µA-level current, makes
 low-power wake an interrupt-on-reset design would have. Because there's no
 reset between pulses, RAM retention tricks (`.noinit`, magic numbers,
 `RESETREAS`) are unnecessary.
+
+## Downloads (pre-built firmware)
+
+Every push is built by CI, and tagged releases publish ready-to-flash `.uf2`
+files on the [Releases](https://github.com/BODYA7979/consumable-meter/releases)
+page. Filenames encode the meter type, build profile, and **SoftDevice version**:
+
+```
+consumable-meter_<type>_<dev|prod>_s140v<6|7>_<version>.uf2
+```
+
+- **Pick `prod`** for a battery (CR2032) deployment; `dev` keeps USB-CDC serial
+  for debugging.
+- **Pick the right SoftDevice version — this matters.** A `v6` image on a `v7`
+  board (or vice versa) flashes but never boots. Most boards are **v6**
+  (nice!nano bootloader, app @ `0x26000`); some SuperMini boards are `v7` (S140
+  7.3.0, app @ `0x27000`). Check the `SoftDevice:` line in the board's
+  `INFO_UF2.TXT` if unsure. Water/gas currently ship only `v6`.
+
+Then double-tap RESET and drop the `.uf2` onto the mounted bootloader drive (see
+[flashing](#flashing-uf2-bootloader) below).
 
 ## Build & flash
 

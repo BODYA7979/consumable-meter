@@ -1,0 +1,88 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build ${{ matrix.env }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env:
+          - electricity_dev
+          - electricity_prod
+          - electricity_dev_v7
+          - electricity_prod_v7
+          - water_dev
+          - water_prod
+          - gas_dev
+          - gas_prod
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      - name: Build ${{ matrix.env }}
+        run: pio run -e ${{ matrix.env }}
+
+      - name: Convert firmware.hex -> .uf2
+        run: |
+          set -euo pipefail
+          ENV="${{ matrix.env }}"
+          if [[ "$ENV" == *_v7 ]]; then VER=7; BASE="${ENV%_v7}"; else VER=6; BASE="$ENV"; fi
+          UF2CONV="$(find "$HOME/.platformio/packages" -name uf2conv.py -path '*arduinoadafruitnrf52*' | head -n1)"
+          test -n "$UF2CONV" || { echo "::error::uf2conv.py not found in the Adafruit nRF52 BSP"; exit 1; }
+          mkdir -p dist
+          OUT="dist/consumable-meter_${BASE}_s140v${VER}_${GITHUB_REF_NAME}.uf2"
+          python "$UF2CONV" -c -f 0xADA52840 -o "$OUT" ".pio/build/$ENV/firmware.hex"
+          ls -l "$OUT"
+
+      - name: Upload UF2 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: uf2-${{ matrix.env }}
+          path: dist/*.uf2
+          if-no-files-found: error
+
+  release:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all UF2 artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: uf2-*
+          merge-multiple: true
+
+      - name: List collected artifacts
+        run: ls -lR artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*.uf2
+          generate_release_notes: true
+          fail_on_unmatched_files: true
